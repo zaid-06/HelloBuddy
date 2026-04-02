@@ -1,39 +1,34 @@
-
-import React, { useState , useEffect} from "react";
+import React, { useState, useEffect } from "react";
 import { Mic, MessageCircle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
-
 export default function MicController({ onMicClick, onChatClick, initial }) {
-  console.log("MicController initial mode:", initial);
-  const [mode, setMode] = useState(initial);
-  
+  // const [mode, setMode] = useState(initial);
+
+  const [mode, setMode] = React.useState(() => {
+    // initial check — if user was already logged in before refresh
+    return localStorage.getItem("conversationMod");
+  });
+
   const navigate = useNavigate();
 
-  useEffect(() => {
-    setMode(initial);
-  }, [initial]);
-
   // useEffect(() => {
-  //   const interval = setInterval(() => {
-  //     setCount((prev) => prev + 1);
-  //   }, 1000);
-  //   return () => clearInterval(interval);
-  // }, []);
+  //   setMode(initial);
+  // }, [initial]);
 
   function handleMic() {
     setMode("mic");
+    localStorage.setItem("conversationMod", "mic");
     if (onMicClick) onMicClick();
     navigate("/voiceBot");
     // navigate("/chatBot");
   }
 
   function handleChat() {
-
     setMode("chat");
+    localStorage.setItem("conversationMod", "chat");
     if (onChatClick) onChatClick();
     navigate("/chatBot");
-    
   }
 
   return (
@@ -52,12 +47,12 @@ export default function MicController({ onMicClick, onChatClick, initial }) {
                 ? "bg-cyan-600 text-white shadow-md scale-105"
                 : "bg-gray-100 text-gray-600 hover:bg-gray-200"
             }`}
-            >
+          >
             <Mic className="h-4 w-4" />
             <span className="sr-only">Mic</span>
           </button>
 
-        {/* Chat button */}
+          {/* Chat button */}
           <button
             type="button"
             onClick={handleChat}
@@ -68,12 +63,11 @@ export default function MicController({ onMicClick, onChatClick, initial }) {
                 ? "bg-cyan-600 text-white shadow-md scale-105"
                 : "bg-gray-100 text-gray-600 hover:bg-gray-200"
             }`}
-            >
-              <MessageCircle className="h-4 w-4" />
-              <span className="sr-only">Chat</span>
+          >
+            <MessageCircle className="h-4 w-4" />
+            <span className="sr-only">Chat</span>
           </button>
         </div>
-
       </div>
 
       {/* Optional label showing active mode */}
@@ -85,4 +79,3 @@ export default function MicController({ onMicClick, onChatClick, initial }) {
     </div>
   );
 }
-

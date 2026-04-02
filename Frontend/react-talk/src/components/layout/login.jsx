@@ -1,27 +1,63 @@
-import React, { useState, useRef , useEffect} from "react";
-import { X, Settings, User, Database, FileText, Pencil,HelpCircle   } from "lucide-react";
+import React, { useContext, useState, useRef, useEffect } from "react";
+import {
+  X,
+  Settings,
+  User,
+  Database,
+  FileText,
+  Pencil,
+  HelpCircle,
+} from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { AuthContext } from "../../context/AuthContext";
 
-export default function Login({ handleLog, log , itemIndex}) {
-  const [theme, setTheme] = useState(localStorage.getItem("theme") || "light");
-
-  const [activeIndex, setActiveIndex] = useState(itemIndex);
-  
-  const navigate = useNavigate();
-    useEffect(() => {
-        setActiveIndex(itemIndex);
-    }, [itemIndex]);
-  // 🧑 Profile image state
+export default function Login({ handleLog, log, itemIndex }) {
+  // const [user, setUser] = useState(null);
+  const { user, setUser } = useContext(AuthContext);
   const [profileImage, setProfileImage] = useState(
     "https://via.placeholder.com/100"
   );
   const fileInputRef = useRef(null);
+  const [theme, setTheme] = useState(localStorage.getItem("theme") || "light");
+  const [activeIndex, setActiveIndex] = useState(itemIndex);
+  const navigate = useNavigate();
 
-  const handleImageChange = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      const imageUrl = URL.createObjectURL(file);
-      setProfileImage(imageUrl);
+  useEffect(() => {
+    const storedUser = JSON.parse(localStorage.getItem("user"));
+    if (storedUser) setUser(storedUser);
+  }, []);
+
+  useEffect(() => {
+    setActiveIndex(itemIndex);
+  }, [itemIndex]);
+
+  // 🧑 Profile image state
+
+  const handleImageChange = async (e) => {
+    const file = e.target.files[0]; // 👈 user ne jo file select ki
+    if (!file || !user) return; // agar file ya user nahi, to kuch mat karo
+
+    const formData = new FormData();
+    formData.append("image", file); // 👈 backend me multer.single("image") se match karega
+    formData.append("email", user.email); // user identify karne ke liye
+
+    try {
+      const res = await fetch("http://localhost:5000/api/auth/upload-image", {
+        method: "POST",
+        body: formData, // ❗ yaha Content-Type nahi dena hota, browser khud set karta hai
+      });
+
+      const data = await res.json();
+
+      if (res.ok) {
+        setUser(data.user); // 👈 updated user frontend me dikhane ke liye
+        localStorage.setItem("user", JSON.stringify(data.user)); // save for future
+        alert("✅ Profile image updated!");
+      } else {
+        alert("❌ " + data.message);
+      }
+    } catch (err) {
+      console.error("Upload error:", err);
     }
   };
 
@@ -30,13 +66,11 @@ export default function Login({ handleLog, log , itemIndex}) {
   };
 
   const items = [
-   
     { label: "Profile", icon: <User className="h-4 w-4" /> },
     { label: "General", icon: <Settings className="h-4 w-4" /> },
-    { label: "Help", icon: <HelpCircle  className="h-4 w-4" /> },
+    { label: "Help", icon: <HelpCircle className="h-4 w-4" /> },
     { label: "About", icon: <FileText className="h-4 w-4" /> },
   ];
-
 
   function handleItem(index) {
     setActiveIndex(index);
@@ -44,7 +78,6 @@ export default function Login({ handleLog, log , itemIndex}) {
       navigate("/about");
       setActiveIndex(0);
       handleLog(false, 0);
-      
     }
   }
 
@@ -100,7 +133,6 @@ export default function Login({ handleLog, log , itemIndex}) {
 
                 {/* 🧩 Right Panel */}
                 <div className="bg-white flex-3 p-2 w-full mx-auto overflow-y-auto max-h-[420px] scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-transparent">
-
                   {/* ⚙️ General / Theme */}
                   {activeIndex === 1 && (
                     <div>
@@ -161,7 +193,9 @@ export default function Login({ handleLog, log , itemIndex}) {
                         <div className="flex flex-col items-center pb-4 border-b border-gray-200 relative">
                           <div className="relative w-24 h-24">
                             <img
-                              src={profileImage}
+                              src={
+                                user?.image || "https://via.placeholder.com/100"
+                              }
                               alt="Profile"
                               className="w-24 h-24 rounded-full object-cover border-4 border-gray-200 dark:border-gray-700"
                             />
@@ -184,16 +218,22 @@ export default function Login({ handleLog, log , itemIndex}) {
                             />
                           </div>
 
-                          <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mt-3">MD Zaid</h3>
-                          <p className="text-gray-500 text-sm">Your profile information</p>
+                          <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mt-3">
+                            {user.name}
+                          </h3>
+                          <p className="text-gray-500 text-sm">
+                            Your profile information
+                          </p>
                         </div>
 
                         {/* Info Fields */}
                         <div className="flex justify-between items-center pb-3 ">
-                          <span className="text-gray-700 font-medium">Name</span>
+                          <span className="text-gray-700 font-medium">
+                            Name
+                          </span>
                           <div className="flex items-center gap-2">
                             <span className="text-gray-900 font-semibold">
-                              MD Zaid
+                              {user.name}
                             </span>
                             <img
                               src="https://www.svgrepo.com/show/475656/google-color.svg"
@@ -204,25 +244,36 @@ export default function Login({ handleLog, log , itemIndex}) {
                         </div>
 
                         <div className="flex justify-between items-center pb-3 ">
-                          <span className="text-gray-700 font-medium">Email address</span>
-                          <span className="text-gray-900 font-semibold">mdz*****49@gmail.com</span>
+                          <span className="text-gray-700 font-medium">
+                            Email address
+                          </span>
+                          <span className="text-gray-900 font-semibold">
+                            {user.email}
+                          </span>
                         </div>
 
                         <div className="flex justify-between items-center pb-3 ">
-                          <span className="text-gray-700 font-medium">Phone number</span>
+                          <span className="text-gray-700 font-medium">
+                            Phone number
+                          </span>
                           <span className="text-gray-400 font-semibold">-</span>
                         </div>
 
                         <div className="flex justify-between items-center pb-3 ">
-                          <span className="text-gray-700 font-medium">Log out of all devices</span>
+                          <span className="text-gray-700 font-medium">
+                            Log out of all devices
+                          </span>
                           <button className="px-4 py-1.5 text-red-500 border border-red-400 rounded-full hover:bg-red-50 transition">
                             Log out
                           </button>
                         </div>
 
                         <div className="flex justify-between items-center pb-3">
-                          <span className="text-gray-700 font-medium">Delete account</span>
-                          <button className="px-4 py-1.5 text-red-500 border border-red-400 rounded-full hover:bg-red-50 transition">Delete
+                          <span className="text-gray-700 font-medium">
+                            Delete account
+                          </span>
+                          <button className="px-4 py-1.5 text-red-500 border border-red-400 rounded-full hover:bg-red-50 transition">
+                            Delete
                           </button>
                         </div>
                       </div>

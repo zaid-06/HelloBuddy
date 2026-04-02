@@ -1,61 +1,48 @@
-import React, { useState } from "react";
+import React, { useState, useContext } from "react";
 import { Mail, Lock } from "lucide-react";
 import { FcGoogle } from "react-icons/fc"; // ✅ for Google logo icon
 import { useNavigate } from "react-router-dom";
- 
 
+import { AuthContext } from "../../context/AuthContext";
 
 let loggedIn = false;
 export function LoginPage({ onLoginSuccess }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-   const navigate = useNavigate();
-  
-
-
-
-  // const handleLogin = (e) => {
-  //   e.preventDefault();
-  //   console.log("Email:", email, "Password:", password);
-    
-    
-  // };
-
-
-
+  const navigate = useNavigate();
+  const { setUser } = useContext(AuthContext);
   const handleLogin = async (e) => {
-  e.preventDefault();
-  try {
-    const res = await fetch("http://localhost:5000/api/auth/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password }),
-    });
+    e.preventDefault();
+    try {
+      const res = await fetch("http://localhost:5000/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
 
-    const data = await res.json();
-
-    if (res.ok) {
-     
-      localStorage.setItem("token", data.token);
-      onLoginSuccess(); 
-      navigate("/");
-      
-    } else {
-      alert(data.message);
-      
+      const data = await res.json();
+      if (res.ok) {
+        localStorage.setItem("token", data.token);
+        localStorage.setItem("user", JSON.stringify(data.user));
+        console.log("before onLoginSuccess ");
+        setUser(data.user);
+        console.log("✅ User set in context:", data.user);
+        onLoginSuccess();
+        console.log("afte onLoginSuccess ");
+        navigate("/");
+      } else {
+        alert((data.message = "something is wrong"));
+      }
+    } catch (error) {
+      console.error("❌ Login error:", error);
+      alert("Something went wrong!");
     }
-  } catch (error) {
-    console.error("❌ Login error:", error);
-    alert("Something went wrong!");
-  }
-};
-
+  };
 
   const handleGoogleLogin = () => {
-    console.log("Login with Google clicked"); 
-    
+    console.log("Login with Google clicked");
   };
-  function createAccountClcked(){
+  function createAccountClcked() {
     navigate("/register");
   }
 
@@ -141,7 +128,11 @@ export function LoginPage({ onLoginSuccess }) {
               Forgot Password?
             </a>
             <span className="mx-2">•</span>
-            <a onClick={createAccountClcked} href="#" className="hover:text-indigo-600">
+            <a
+              onClick={createAccountClcked}
+              href="#"
+              className="hover:text-indigo-600"
+            >
               Create Account
             </a>
           </div>
@@ -151,8 +142,4 @@ export function LoginPage({ onLoginSuccess }) {
   );
 }
 
-
-
-
-
-export { loggedIn }
+export { loggedIn };

@@ -1,0 +1,65 @@
+# =========================
+# 🐍 Python (Backend/AIWork)
+# =========================
+venv/
+.venv/
+env/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.sqlite3
+*.db
+
+# Environment variables
+.env
+.env.*
+
+# Generated / media files
+Backend/AIWork/generated_audio/
+Backend/AIWork/*.wav
+Backend/AIWork/*.mp3
+
+# =========================
+# 🌐 Node.js (Backend + Frontend)
+# =========================
+node_modules/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Build outputs
+dist/
+dist-ssr/
+build/
+coverage/
+
+# =========================
+# ⚛️ Frontend (React / Vite)
+# =========================
+Frontend/react-talk/dist/
+Frontend/react-talk/.vite/
+
+# =========================
+# 🧠 IDE & OS files
+# =========================
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# =========================
+# 🔧 Misc
+# =========================
+*.local
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?

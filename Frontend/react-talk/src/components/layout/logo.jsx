@@ -26,6 +26,7 @@ export default function Logo() {
             <stop offset="100%" stopColor="#06B6D4" /> {/* cyan-500 */}
           </linearGradient>
         </defs>
+        
 
         {/* 🟣 Left circle */}
         <circle

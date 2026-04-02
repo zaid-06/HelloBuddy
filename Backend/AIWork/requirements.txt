@@ -1,0 +1,11 @@
+flask
+flask-cors
+google-genai
+python-dotenv
+gtts
+playsound==1.2.2
+mutagen
+langchain-google-genai
+langchain
+requests 
+
