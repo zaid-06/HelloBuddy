@@ -1,5 +1,8 @@
 @import "tailwindcss";
 @plugin "daisyui";
+
+/* Manual dark mode via `<html class="dark">` (Light / Dark / System in Settings) */
+@custom-variant dark (&:where(.dark, .dark *));
 /* *{  */
     /* background-color: rgb(50, 205, 153); */
 /*  */

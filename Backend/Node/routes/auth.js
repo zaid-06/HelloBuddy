@@ -5,6 +5,7 @@ import dotenv from "dotenv";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
+import mongoose from "mongoose";
 import User from "../models/User.js";
 
 dotenv.config();
@@ -29,6 +30,42 @@ const storage = multer.diskStorage({
 });
 const upload = multer({ storage });
 
+// Fallback store for environments where MongoDB is unavailable.
+const memoryUsers = new Map();
+
+const isDbConnected = () => mongoose.connection.readyState === 1;
+
+const findUserByEmail = async (email) => {
+  if (isDbConnected()) return User.findOne({ email });
+  return memoryUsers.get(email) || null;
+};
+
+const createUserRecord = async ({ email, password, name }) => {
+  if (isDbConnected()) return User.create({ email, password, name });
+
+  const user = {
+    _id: `mem_${Date.now()}_${Math.floor(Math.random() * 10000)}`,
+    email,
+    password,
+    name: name || "",
+    image: "",
+  };
+  memoryUsers.set(email, user);
+  return user;
+};
+
+const updateUserImageRecord = async (email, image) => {
+  if (isDbConnected()) {
+    return User.findOneAndUpdate({ email }, { image }, { new: true });
+  }
+
+  const existing = memoryUsers.get(email);
+  if (!existing) return null;
+  existing.image = image;
+  memoryUsers.set(email, existing);
+  return existing;
+};
+
 // =======================
 // 📝 REGISTER
 // =======================
@@ -38,12 +75,12 @@ router.post("/register", async (req, res) => {
     if (!email || !password)
       return res.status(400).json({ message: "Email & password required" });
 
-    const existing = await User.findOne({ email });
+    const existing = await findUserByEmail(email);
     if (existing)
       return res.status(400).json({ message: "Email already exists" });
 
     const hashed = await bcrypt.hash(password, 10);
-    const user = await User.create({ email, password: hashed, name });
+    const user = await createUserRecord({ email, password: hashed, name });
 
     const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, {
       expiresIn: process.env.JWT_EXPIRES_IN,
@@ -71,7 +108,7 @@ router.post("/register", async (req, res) => {
 router.post("/login", async (req, res) => {
   try {
     const { email, password } = req.body;
-    const user = await User.findOne({ email });
+    const user = await findUserByEmail(email);
     if (!user) return res.status(400).json({ message: "Invalid credentials" });
 
     const match = await bcrypt.compare(password, user.password);
@@ -108,11 +145,8 @@ router.put("/update-user", async (req, res) => {
       return res.status(400).json({ message: "Email and image are required" });
     }
 
-    const user = await User.findOne({ email });
+    const user = await updateUserImageRecord(email, image);
     if (!user) return res.status(404).json({ message: "User not found" });
-
-    user.image = image;
-    await user.save();
 
     res.json({
       message: "Profile image updated successfully",
@@ -142,11 +176,7 @@ router.post("/upload-image", upload.single("image"), async (req, res) => {
 
     const imageUrl = `http://localhost:5000/uploads/${req.file.filename}`;
 
-    const user = await User.findOneAndUpdate(
-      { email },
-      { image: imageUrl },
-      { new: true }
-    );
+    const user = await updateUserImageRecord(email, imageUrl);
 
     if (!user) return res.status(404).json({ message: "User not found" });
 
@@ -161,3 +191,4 @@ router.post("/upload-image", upload.single("image"), async (req, res) => {
 });
 
 export default router;
+

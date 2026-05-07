@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { AuthContext } from "../../context/AuthContext";
+import { useTheme } from "../../context/ThemeContext.jsx";
 
 export default function Login({ handleLog, log, itemIndex }) {
   // const [user, setUser] = useState(null);
@@ -18,7 +19,7 @@ export default function Login({ handleLog, log, itemIndex }) {
     "https://via.placeholder.com/100"
   );
   const fileInputRef = useRef(null);
-  const [theme, setTheme] = useState(localStorage.getItem("theme") || "light");
+  const { theme, setTheme } = useTheme();
   const [activeIndex, setActiveIndex] = useState(itemIndex);
   const navigate = useNavigate();
 
@@ -92,26 +93,26 @@ export default function Login({ handleLog, log, itemIndex }) {
             overflow-y-auto"
           >
             {/* 🟡 Main Layout */}
-            <div className="bg-white h-full w-full flex-shrink-0 flex flex-col">
+            <div className="bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 h-full w-full flex-shrink-0 flex flex-col">
               {/* 🔹 Header */}
-              <div className="bg-white relative h-[40px] flex font-semibold justify-between">
+              <div className="bg-white dark:bg-gray-900 relative h-[40px] flex font-semibold justify-between">
                 <h2 className="ml-6 text-xl font-bold mb-4">Settings</h2>
                 <button
-                  className="absolute top-1 right-1 w-8 h-8 flex items-center justify-center rounded-full bg-white shadow hover:bg-gray-100 border border-gray-200 transition"
+                  className="absolute top-1 right-1 w-8 h-8 flex items-center justify-center rounded-full bg-white dark:bg-gray-800 shadow hover:bg-gray-100 dark:hover:bg-gray-700 border border-gray-200 dark:border-gray-600 transition"
                   aria-label="Close"
                   onClick={() => {
                     handleLog(false);
                     setActiveIndex(0);
                   }}
                 >
-                  <X className="h-4 w-4 text-gray-600" />
+                  <X className="h-4 w-4 text-gray-600 dark:text-gray-300" />
                 </button>
               </div>
 
               {/* 🔸 Content */}
               <div className="flex h-full">
                 {/* Sidebar */}
-                <div className="bg-white flex-1 w-200 overflow-y-auto p-2 rounded-lg">
+                <div className="bg-white dark:bg-gray-900 flex-1 w-200 overflow-y-auto p-2 rounded-lg">
                   <div className="flex flex-col gap-1">
                     {items.map((item, index) => (
                       <button
@@ -120,8 +121,8 @@ export default function Login({ handleLog, log, itemIndex }) {
                         className={`flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium transition-all
                         ${
                           activeIndex === index
-                            ? "bg-gray-100 text-gray-700"
-                            : "hover:bg-gray-100 text-gray-700"
+                            ? "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200"
+                            : "hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300"
                         }`}
                       >
                         {item.icon}
@@ -132,52 +133,55 @@ export default function Login({ handleLog, log, itemIndex }) {
                 </div>
 
                 {/* 🧩 Right Panel */}
-                <div className="bg-white flex-3 p-2 w-full mx-auto overflow-y-auto max-h-[420px] scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-transparent">
+                <div className="bg-white dark:bg-gray-900 flex-3 p-2 w-full mx-auto overflow-y-auto max-h-[420px] scrollbar-thin scrollbar-thumb-gray-300 dark:scrollbar-thumb-gray-600 scrollbar-track-transparent">
                   {/* ⚙️ General / Theme */}
                   {activeIndex === 1 && (
                     <div>
-                      <h2 className="text-gray-700 font-semibold mb-2">
+                      <h2 className="text-gray-700 dark:text-gray-200 font-semibold mb-2">
                         Theme
                       </h2>
                       <div className="flex gap-3">
                         <button
+                          type="button"
                           onClick={() => setTheme("light")}
-                          className={`flex-1 border rounded-xl py-3 flex flex-col items-center ${
+                          className={`flex-1 border border-gray-200 dark:border-gray-600 rounded-xl py-3 flex flex-col items-center ${
                             theme === "light"
-                              ? "bg-gray-100"
-                              : "hover:bg-gray-50"
+                              ? "bg-gray-100 dark:bg-gray-800 ring-2 ring-blue-500/50"
+                              : "hover:bg-gray-50 dark:hover:bg-gray-800"
                           }`}
                         >
                           <span className="text-xl">☀️</span>
-                          <span className="text-sm mt-1 text-gray-700">
+                          <span className="text-sm mt-1 text-gray-700 dark:text-gray-200">
                             Light
                           </span>
                         </button>
 
                         <button
+                          type="button"
                           onClick={() => setTheme("dark")}
-                          className={`flex-1 border rounded-xl py-3 flex flex-col items-center ${
+                          className={`flex-1 border border-gray-200 dark:border-gray-600 rounded-xl py-3 flex flex-col items-center ${
                             theme === "dark"
-                              ? "bg-gray-100"
-                              : "hover:bg-gray-50"
+                              ? "bg-gray-100 dark:bg-gray-800 ring-2 ring-blue-500/50"
+                              : "hover:bg-gray-50 dark:hover:bg-gray-800"
                           }`}
                         >
                           <span className="text-xl">🌙</span>
-                          <span className="text-sm mt-1 text-gray-700">
+                          <span className="text-sm mt-1 text-gray-700 dark:text-gray-200">
                             Dark
                           </span>
                         </button>
 
                         <button
+                          type="button"
                           onClick={() => setTheme("system")}
-                          className={`flex-1 border rounded-xl py-3 flex flex-col items-center ${
+                          className={`flex-1 border border-gray-200 dark:border-gray-600 rounded-xl py-3 flex flex-col items-center ${
                             theme === "system"
-                              ? "bg-gray-100"
-                              : "hover:bg-gray-50"
+                              ? "bg-gray-100 dark:bg-gray-800 ring-2 ring-blue-500/50"
+                              : "hover:bg-gray-50 dark:hover:bg-gray-800"
                           }`}
                         >
                           <span className="text-xl">💻</span>
-                          <span className="text-sm mt-1 text-gray-700">
+                          <span className="text-sm mt-1 text-gray-700 dark:text-gray-200">
                             System
                           </span>
                         </button>

@@ -216,7 +216,7 @@ function Layout() {
 
   return (
     <>
-      <div className=" relative inset-0      flex h-175 justify-center">
+      <div className="relative inset-0 flex min-h-screen w-full justify-center bg-transparent dark:bg-black">
         {/* Background Video */}
         {/* <video
                     autoPlay
@@ -227,14 +227,15 @@ function Layout() {
                 >
                     <source src="/images/33194-396036988.mp4" type="video/mp4" />
                 </video> */}
+        {/* Light: banner | Dark: solid black */}
         <img
-          className="absolute inset-0 w-full h-full object-cover -z-10"
+          className="absolute inset-0 w-full h-full object-cover -z-10 dark:hidden"
           src="/images/banner-background.webp"
           alt=""
         />
 
         <div
-          className="relative left-1/2 flex shadow-xl rounded-2xl shadow-black/100 bg-white items-center justify-center transform -translate-x-1/2 border border-gray-500 w-[90%] max-w-[800px]"
+          className="relative left-1/2 flex shadow-xl rounded-2xl shadow-black/100 bg-white dark:bg-black items-center justify-center transform -translate-x-1/2 border border-gray-500 dark:border-gray-800 w-[90%] max-w-[800px]"
           style={{
             height: "calc(100vh - 0.5in)",
             marginTop: "0.25in",
@@ -332,7 +333,7 @@ function Layout() {
             </>
           )}
           <div className={`absolute bottom-23   `}>
-            <h1 className="text-1xl font-extrabold tracking-wide    ">
+            <h1 className="text-1xl font-extrabold tracking-wide text-gray-900 dark:text-gray-100">
               Angena
             </h1>
           </div>

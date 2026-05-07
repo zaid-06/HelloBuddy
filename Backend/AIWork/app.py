@@ -458,10 +458,11 @@ ELEVEN_VOICE_ID = os.getenv("ELEVEN_VOICE_ID")
 AUDIO_FOLDER = "static/audio"
 os.makedirs(AUDIO_FOLDER, exist_ok=True)
 
+client = genai.Client(api_key=GEMINI_KEY) if GEMINI_KEY else None
 if not GEMINI_KEY:
-    raise RuntimeError("❌ GEMINI_API_KEY not found in .env")
-
-client = genai.Client(api_key=GEMINI_KEY)
+    logger.warning(
+        "GEMINI_API_KEY not set — chat routes will return a placeholder until you add Backend/AIWork/.env"
+    )
 
 # -------------------------------------------------
 # Gemini helper (STRICT FORMAT)
@@ -472,6 +473,9 @@ COOLDOWN = 2  # seconds
 
 def ask_gemini(user_text: str) -> str:
     global LAST_CALL_TIME
+
+    if not client:
+        return "true,Add GEMINI_API_KEY to Backend/AIWork/.env to enable the AI tutor."
 
     now = time.time()
     if now - LAST_CALL_TIME < COOLDOWN:
