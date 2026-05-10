@@ -1,13 +1,16 @@
-function Notification(){
-    return(
-         <div className="drawer drawer-end  w-[75px] ">
-                        
-            <input id="notification-drawer" type="checkbox" className="drawer-toggle" />
+function Notification() {
+  return (
+    /* Full-viewport layer so drawer-end anchors to the screen edge (narrow w-[75px] broke the panel on Home). */
+    <div className="drawer drawer-end fixed inset-0 z-[60] pointer-events-none">
+      <input id="notification-drawer" type="checkbox" className="drawer-toggle" />
 
-            {/* Page Content */}
-            <div className="drawer-content">
-                {/* Bell Icon at top-right triggers drawer */}
-                <label htmlFor="notification-drawer" className="btn btn-ghost btn-circle bg-cyan-100 shadow-lg fixed top-4 right-4 z-50">
+      {/* Pass-through except the bell — clicks reach the page behind */}
+      <div className="drawer-content pointer-events-none">
+        <label
+          htmlFor="notification-drawer"
+          className="btn btn-ghost btn-circle pointer-events-auto fixed right-4 top-4 z-[61] border dark:border-slate-600/60 dark:bg-slate-800 bg-cyan-100 text-base-content shadow-lg lg:right-4 lg:top-4"
+          aria-label="Open notifications"
+        >
                     <div className="indicator">
                         {/* Bell Icon */}
                         <svg xmlns="http://www.w3.org/2000/svg"
@@ -22,20 +25,30 @@ function Notification(){
                         {/* Badge */}
                         <span className="badge badge-sm badge-primary indicator-item">3</span>
                     </div>
-                </label>
-            </div>
+        </label>
+      </div>
 
-            {/* Drawer Side (Right) */}
-            <div className="drawer-side">
-                <label htmlFor="notification-drawer" className="drawer-overlay"></label>
-                <ul className="menu bg-base-200 text-base-content min-h-full w-80 p-4">
-                    <li><a>Notification 1</a></li>
-                    <li><a>Notification 2</a></li>
-                    <li><a>Notification 3</a></li>
-                </ul>
-            </div>
-        </div>
-    )
+      {/* Slide-over + overlay — must receive pointer events when open */}
+      <div className="drawer-side pointer-events-auto">
+        <label
+          htmlFor="notification-drawer"
+          aria-label="Close notifications"
+          className="drawer-overlay"
+        />
+        <ul className="menu bg-base-200 text-base-content min-h-full w-80 max-w-[85vw] border-l border-base-300 p-4 dark:border-neutral-700">
+          <li>
+            <a>Notification 1</a>
+          </li>
+          <li>
+            <a>Notification 2</a>
+          </li>
+          <li>
+            <a>Notification 3</a>
+          </li>
+        </ul>
+      </div>
+    </div>
+  );
 }
 
 

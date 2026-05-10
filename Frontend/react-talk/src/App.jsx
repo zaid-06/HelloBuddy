@@ -8,7 +8,6 @@ import ChatBot from "./components/layout/chatBot.jsx";
 import Home from "./components/layout/home.jsx";
 import About from "./components/layout/about.jsx";
 import { LoginPage } from "./components/layout/login2.jsx";
-import Logo from "./components/layout/logo.jsx";
 import { RegisterPage } from "./components/layout/Register.jsx";
 // import { useNavigate } from "react-router-dom";
 
@@ -42,32 +41,36 @@ function App() {
 
   console.log("App component  mod:", talkMode);
 
+  /** Matches fixed navbar width (`w-[65px]`) so page content does not sit under the rail */
+  const mainShellClass = isLoggedIn ? "pl-[65px]" : "";
+
   return (
     <Router>
       {isLoggedIn && <Navbar onLogout={handleLogout} passtalkMode={talkMode} />}
       {isLoggedIn && <Notification />}
-      <Logo />
 
-      <Routes>
-        <Route
-          exact
-          path="/"
-          element={
-            <Home logged={isLoggedIn} handleTalkMode={handleTalkModeChange} />
-          }
-        />
-        <Route exact path="/voiceBot" element={<Layout />} />
-        <Route exact path="/chatBot" element={<ChatBot />} />
-        <Route exact path="/about" element={<About />} />
-        <Route exact path="/register" element={<RegisterPage />} />
+      <div className={mainShellClass}>
+        <Routes>
+          <Route
+            exact
+            path="/"
+            element={
+              <Home logged={isLoggedIn} handleTalkMode={handleTalkModeChange} />
+            }
+          />
+          <Route exact path="/voiceBot" element={<Layout />} />
+          <Route exact path="/chatBot" element={<ChatBot />} />
+          <Route exact path="/about" element={<About />} />
+          <Route exact path="/register" element={<RegisterPage />} />
 
-        <Route
-          exact
-          path="/login"
-          element={<LoginPage onLoginSuccess={handleLoginSuccess} />}
-        />
-      </Routes>
-      <Footer />
+          <Route
+            exact
+            path="/login"
+            element={<LoginPage onLoginSuccess={handleLoginSuccess} />}
+          />
+        </Routes>
+        <Footer />
+      </div>
     </Router>
   );
 }

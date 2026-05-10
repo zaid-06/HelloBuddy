@@ -332,30 +332,34 @@ function Layout() {
               </div>
             </>
           )}
-          <div className={`absolute bottom-23   `}>
-            <h1 className="text-1xl font-extrabold tracking-wide text-gray-900 dark:text-gray-100">
+          {/* Bottom bar: call button + name — anchored to card bottom, responsive (no brittle top-*) */}
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-2 rounded-b-2xl bg-gradient-to-t from-black/60 via-black/25 to-transparent px-2 pb-2 pt-8 sm:gap-2.5 sm:pb-3 sm:pt-10 md:pb-4 md:pt-12">
+            <div
+              onClick={changeBgColor}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  changeBgColor();
+                }
+              }}
+              role="button"
+              tabIndex={0}
+              aria-label={clicked ? "End call" : "Start call"}
+              className={`pointer-events-auto flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full ${bgColor} p-0 text-white shadow-md transition-transform duration-150 active:scale-95 sm:h-11 sm:w-11 md:h-12 md:w-12 md:shadow-lg touch-manipulation`}
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                className="h-3.5 w-3.5 sm:h-4 sm:w-4"
+                fill="currentColor"
+                viewBox="0 0 16 16"
+                aria-hidden
+              >
+                <path d="M3.654 1.328a.678.678 0 0 0-1.015-.063L1.605 2.3c-.483.484-.661 1.169-.45 1.77a17.6 17.6 0 0 0 4.168 6.608 17.6 17.6 0 0 0 6.608 4.168c.601.211 1.286.033 1.77-.45l1.034-1.034a.678.678 0 0 0-.063-1.015l-2.307-1.794a.68.68 0 0 0-.58-.122l-2.19.547a1.75 1.75 0 0 1-1.657-.459L5.482 8.062a1.75 1.75 0 0 1-.46-1.657l.548-2.19a.68.68 0 0 0-.122-.58z" />
+              </svg>
+            </div>
+            <h1 className="pointer-events-none text-center text-base font-extrabold tracking-wide text-white drop-shadow-md sm:text-lg">
               Angena
             </h1>
-          </div>
-          {/* call button  */}
-          {/* <div
-                    onClick={changeBgColor}
-                    className={`absolute top-120 left-1/2 transform -translate-x-1/2 z-20 p-3 btn-circle ${bgColor} shadow-lg w-20 flex items-center justify-center active:scale-95 transition-transform duration-150`}
-                    > */}
-          <div
-            onClick={changeBgColor}
-            className={`absolute  top-120 left-1/2 transform -translate-x-1/2 p-3 btn-circle ${bgColor} shadow-lg w-20 flex items-center justify-center active:scale-95 transition-transform duration-150`}
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="24"
-              height="24"
-              fill="currentColor"
-              className="bi bi-telephone"
-              viewBox="0 0 16 16"
-            >
-              <path d="M3.654 1.328a.678.678 0 0 0-1.015-.063L1.605 2.3c-.483.484-.661 1.169-.45 1.77a17.6 17.6 0 0 0 4.168 6.608 17.6 17.6 0 0 0 6.608 4.168c.601.211 1.286.033 1.77-.45l1.034-1.034a.678.678 0 0 0-.063-1.015l-2.307-1.794a.68.68 0 0 0-.58-.122l-2.19.547a1.75 1.75 0 0 1-1.657-.459L5.482 8.062a1.75 1.75 0 0 1-.46-1.657l.548-2.19a.68.68 0 0 0-.122-.58z" />
-            </svg>
           </div>
         </div>
 

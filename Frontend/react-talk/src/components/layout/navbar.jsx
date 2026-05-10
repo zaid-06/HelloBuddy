@@ -7,7 +7,7 @@ import { useNavigate } from "react-router-dom";
 
 import { AuthContext } from "../../context/AuthContext";
 import { useConversations } from "../../context/ConversationContext.jsx";
-
+import { HelloBuddyMark } from "./logo.jsx";
 import {
   Settings,
   LogOut,
@@ -126,7 +126,7 @@ function Navbar({ onLogout, passtalkMode }) {
         }}
       >
         {/* Drawer Button at Top */}
-        <div className="drawer mt-2  flex flex-col gap-1 text-center">
+        <div className="drawer mt-2 flex w-full flex-col items-center gap-1 text-center">
           <input
             id="my-drawer"
             ref={drawerToggleRef}
@@ -136,22 +136,13 @@ function Navbar({ onLogout, passtalkMode }) {
               if (e.target.checked) refreshConversations();
             }}
           />
-          <div className="drawer-content">
-            <label htmlFor="my-drawer" className="btn btn-ghost btn-circle">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                className="h-6 w-6"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                  d="M4 6h16M4 12h16M4 18h7"
-                />
-              </svg>
+          <div className="drawer-content flex w-full shrink-0 flex-none justify-center">
+            <label
+              htmlFor="my-drawer"
+              className="btn btn-ghost flex h-auto min-h-0 w-full flex-col items-center justify-center gap-0 rounded-xl border-0 px-2 py-2 hover:bg-base-300/60"
+              title="Open chats"
+            >
+              <HelloBuddyMark variant="rail" />
             </label>
           </div>
 
@@ -162,8 +153,11 @@ function Navbar({ onLogout, passtalkMode }) {
               aria-label="close sidebar"
               className="drawer-overlay"
             ></label>
-            <aside className="menu bg-base-200 text-base-content min-h-full w-80 flex flex-col p-0 overflow-hidden border-r border-base-300 dark:border-neutral-700">
-              <div className="p-3 border-b border-base-300 dark:border-neutral-700 flex flex-col gap-2 shrink-0">
+            <aside className="menu bg-base-200 text-base-content flex min-h-full w-80 flex-col overflow-hidden border-r border-base-300 p-0 dark:border-neutral-700">
+              <div className="flex shrink-0 flex-col gap-4 border-b border-base-300 p-4 dark:border-neutral-700">
+                <div className="flex items-center px-0.5 pt-1">
+                  <HelloBuddyMark variant="drawer" />
+                </div>
                 <button
                   type="button"
                   onClick={handleNewChatFromDrawer}
@@ -260,8 +254,11 @@ function Navbar({ onLogout, passtalkMode }) {
           </div>
 
           {/* home icon */}
-          <div className="drawer-content" onClick={handleHome}>
-            <label className="btn btn-ghost btn-circle">
+          <div
+            className="drawer-content flex w-full shrink-0 flex-none justify-center"
+            onClick={handleHome}
+          >
+            <label className="btn btn-ghost btn-circle shrink-0">
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 viewBox="0 0 24 24"
