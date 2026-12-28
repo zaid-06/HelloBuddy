@@ -1,6 +1,4 @@
 import jwt from "jsonwebtoken";
-import dotenv from "dotenv";
-dotenv.config();
 
 export default function auth(req, res, next) {
   const header = req.header("Authorization");

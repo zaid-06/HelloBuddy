@@ -1,12 +1,18 @@
 import express from "express";
 import dns from "node:dns";
 import dotenv from "dotenv";
+import { fileURLToPath } from "node:url";
 import mongoose from "mongoose";
 import cors from "cors"; // ✅ step 1: import cors
 import authRoutes from "./routes/auth.js";
 import conversationRoutes from "./routes/conversations.js";
 
-dotenv.config();
+// Resolve .env next to this file so startup works from any current directory.
+dotenv.config({ path: fileURLToPath(new URL("./.env", import.meta.url)) });
+
+if (!process.env.JWT_SECRET) {
+  throw new Error("JWT_SECRET is required. Add it to Backend/Node/.env.");
+}
 
 // Atlas uses mongodb+srv (SRV lookups). Some Windows/resolver setups return
 // querySrv ECONNREFUSED; optional DNS_SERVERS fixes that (e.g. 8.8.8.8,1.1.1.1).

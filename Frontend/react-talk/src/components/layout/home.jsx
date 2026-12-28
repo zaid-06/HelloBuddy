@@ -55,7 +55,8 @@ function Home(props) {
 
       {/* 🚀 Info Bar */}
       <p className="z-10 text-sm text-gray-700 dark:text-slate-200 mb-6 flex items-center gap-2 bg-white/50 dark:bg-slate-800/85 dark:border dark:border-slate-600/50 px-4 py-2 rounded-full shadow-sm backdrop-blur-md">
-        🚀 <span>Improve your English with my AI Agents.</span>
+        {/* 🚀 <span>Improve your English with my AI Agents.</span> */}
+        🚀 <span>Talk to with my AI Agents.</span>
       </p>
 
       {/* 💫 Logo / Title */}
@@ -79,7 +80,7 @@ function Home(props) {
               Login Free now
             </h3>
             <p className="text-gray-700 dark:text-slate-300 text-sm leading-relaxed group-hover:text-gray-900 dark:group-hover:text-slate-100">
-              Get free access to DeepSeek-V3.2. <br />
+              Get free access to HelloBuddy <br />
               Experience next-level AI performance.
             </p>
           </a>

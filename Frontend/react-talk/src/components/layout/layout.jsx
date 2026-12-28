@@ -13,8 +13,9 @@ function Layout() {
   const [isLipsync, setIsLipsync] = useState(false);
   const [loading, setLoading] = useState(false);
   const [homeImage, setHomeImage] = useState(
-    "/images/WhatsApp Image 2025-10-28 at 15.24.30_d2111b9f.jpg"
+    "/images/WhatsApp Image 2025-10-28 at 15.24.30_d2111b9f.jpg",
   );
+  const [homeName, setHomeName] = useState("Margaret");
 
   const [isHearing, setIsHearing] = useState(false);
   const [audioURL, setAudioURL] = useState(null);
@@ -25,37 +26,81 @@ function Layout() {
   const [thinking, setThinking] = useState(false);
   const [logs, setLogs] = useState([]);
   const recognitionRef = useRef(null);
+  const listeningRef = useRef(false);
+  const callActiveRef = useRef(false);
+  const currentAudioRef = useRef(null);
+  const [sessionFeedback, setSessionFeedback] = useState(null);
 
-  const startListening = () => {
+  const startListening = async () => {
     if (
       !("webkitSpeechRecognition" in window || "SpeechRecognition" in window)
     ) {
       alert("Speech Recognition not supported in this browser!");
       return;
     }
-    setThinking(true);
+
+    try {
+      await fetch("http://localhost:4000/api/session/start", {
+        method: "POST",
+      });
+    } catch (error) {
+      console.error("Could not start Margaret session:", error);
+    }
+
+    setThinking(false);
+    setIsListening(true);
+    setLogs([]);
+    setSessionFeedback(null);
+    listeningRef.current = true;
+    callActiveRef.current = true;
 
     const SpeechRecognition =
       window.SpeechRecognition || window.webkitSpeechRecognition;
     const recognition = new SpeechRecognition();
     recognition.lang = "en-US";
-    recognition.interimResults = true; // show speech in real-time
-    recognition.continuous = true; // keeps listening until stopped
+    recognition.interimResults = true;
+    recognition.continuous = false;
     recognitionRef.current = recognition;
+
+    const stopForDistress = () => {
+      callActiveRef.current = false;
+      listeningRef.current = false;
+      setIsListening(false);
+      setClicked(false);
+      setBgColor("bg-green-600");
+      setIsRunning(false);
+      setIsLipsync(false);
+      recognition.stop();
+      fetch("http://localhost:4000/api/session/end", { method: "POST" }).catch(
+        () => {},
+      );
+    };
+
+    const resumeListening = () => {
+      if (!callActiveRef.current) return;
+      listeningRef.current = true;
+      window.setTimeout(() => {
+        if (!callActiveRef.current || !listeningRef.current) return;
+        try {
+          recognition.start();
+        } catch (error) {
+          console.debug("Speech recognition is already active.", error);
+        }
+      }, 350);
+    };
 
     recognition.onresult = async (event) => {
       let transcript = "";
       for (let i = event.resultIndex; i < event.results.length; ++i) {
         transcript += event.results[i][0].transcript;
       }
-
-      // ✅ Send to backend only when speech result is final
       const isFinal = event.results[event.results.length - 1].isFinal;
       if (!isFinal) return;
 
-      console.log("🧑 You said:", transcript);
+      listeningRef.current = false;
+      recognition.stop();
       setIsHearing(true);
-      setLogs((prev) => [...prev, "🧑: " + transcript]);
+      setLogs((prev) => [...prev, "You: " + transcript]);
 
       try {
         const res = await fetch("http://localhost:4000/api/message", {
@@ -64,68 +109,72 @@ function Layout() {
           body: JSON.stringify({ transcript }),
         });
         const data = await res.json();
+        if (!res.ok)
+          throw new Error(data.error || `Request failed (${res.status})`);
 
-        console.log("🤖 AI says:", data.reply);
-        setLogs((prev) => [...prev, "🤖: " + data.reply]);
-
-        // 🎵 Auto-play AI voice reply if available
+        setLogs((prev) => [...prev, `Margaret: ${data.reply}`]);
         setIsHearing(false);
+        let playbackFinished = false;
+        const finishReply = () => {
+          if (playbackFinished) return;
+          playbackFinished = true;
+          setIsLipsync(false);
+          if (data.stopRoleplay) stopForDistress();
+          else resumeListening();
+        };
+
         if (data.audio_url) {
           const audio = new Audio("http://localhost:4000" + data.audio_url);
-
-          // Jab audio load ho raha hai, ensure lipsync band rahe
-          setIsLipsync(false);
-
-          // 🟢 Lipsync start only when sound actually begins
-          audio.onplaying = () => {
-            console.log("🎬 Lipsync started (real playback)");
-            setIsLipsync(true);
-          };
-
-          // 🛑 Lipsync band hone par
-          audio.onended = () => {
-            console.log("🏁 Lipsync ended");
-            setIsLipsync(false);
-          };
-
-          // 🎧 Safe play with promise
-          audio
-            .play()
-            .then(() => console.log("🔊 Audio playing..."))
-            .catch((err) => {
-              console.error("Audio play error:", err);
-              setIsLipsync(false);
-            });
+          currentAudioRef.current = audio;
+          audio.onplaying = () => setIsLipsync(true);
+          audio.onended = finishReply;
+          audio.onerror = finishReply;
+          audio.play().catch((error) => {
+            console.error("Margaret audio playback error:", error);
+            finishReply();
+          });
+        } else if (data.reply && "speechSynthesis" in window) {
+          const utterance = new SpeechSynthesisUtterance(data.reply);
+          utterance.onstart = () => setIsLipsync(true);
+          utterance.onend = finishReply;
+          utterance.onerror = finishReply;
+          window.speechSynthesis.speak(utterance);
+        } else {
+          finishReply();
         }
       } catch (error) {
-        console.error("❌ Error sending to backend:", error);
+        console.error("Error sending to Margaret:", error);
+        setLogs((prev) => [...prev, "Connection error: " + error.message]);
         setIsHearing(false);
+        resumeListening();
       }
     };
 
-    recognition.onerror = (err) => {
-      console.error("Speech recognition error:", err);
+    recognition.onerror = (error) => {
+      console.error("Speech recognition error:", error);
+      setIsHearing(false);
     };
-
-    // 🔁 Auto restart after end (for continuous talk)
     recognition.onend = () => {
-      if (isListening) setTimeout(() => recognition.start(), 500);
+      if (callActiveRef.current && listeningRef.current) resumeListening();
     };
 
-    recognition.start();
-    setIsListening(true);
-    console.log("🎙 Listening started...");
-  };
-
-  // 🛑 Stop listening manually
-  const stopListening = () => {
-    if (recognitionRef.current) {
-      recognitionRef.current.stop();
-      setIsListening(false);
-      console.log("🛑 Listening stopped...");
+    try {
+      recognition.start();
+    } catch (error) {
+      console.error("Could not start speech recognition:", error);
+      stopForDistress();
     }
   };
 
+  const stopListening = () => {
+    callActiveRef.current = false;
+    listeningRef.current = false;
+    setIsListening(false);
+    if (recognitionRef.current) recognitionRef.current.stop();
+    if (currentAudioRef.current) currentAudioRef.current.pause();
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    setIsLipsync(false);
+  };
   // async function clearChatMemory() {
   //   try {
   //     const res = await fetch("http://localhost:4000/clear", {
@@ -170,8 +219,12 @@ function Layout() {
     return () => clearInterval(interval);
   }, [isRunning]);
 
-  const [genderValue, setGenderValue] = useState(0);
+  const [genderValue, setGenderValue] = useState(1);
   const [bgColor, setBgColor] = useState("bg-green-600");
+  const names = [
+    ["Ahmed", "Omar", "Ahmad"],
+    ["Angena", "Margaret", "Sarah"],
+  ];
   const images = [
     [
       "../public/images/bohemian-man-with-his-arms-crossed.jpg",
@@ -181,37 +234,45 @@ function Layout() {
     [
       "/images/girlImage2.jpg",
       "/images/WhatsApp Image 2025-10-28 at 15.24.30_d2111b9f.jpg",
-      "../public/images/bohemian-man-with-his-arms-crossed.jpg",
+      "../public/images/women.png",
     ],
   ];
 
   // Handle change function
   const handleSelect = (e) => {
-    if (e.target.value === "Men") {
-      setGenderValue(0);
-    } else if (e.target.value === "Women") {
-      setGenderValue(1);
-    }
+    const nextGenderValue = e.target.value === "Men" ? 0 : 1;
+    setGenderValue(nextGenderValue);
+    setHomeImage(images[nextGenderValue][0]);
+    setHomeName(names[nextGenderValue][0]);
   };
-  const handleImage = (selectedImage) => {
-    console.log("Clicked image:", selectedImage);
+  const handleImage = (selectedImage, selectedName) => {
     setHomeImage(selectedImage);
+    setHomeName(selectedName);
   };
 
-  const changeBgColor = () => {
-    if (bgColor === "bg-red-600") {
+  const changeBgColor = async () => {
+    if (clicked) {
       setClicked(false);
-      setIsRunning((prev) => !prev);
+      setIsRunning(false);
       setBgColor("bg-green-600");
-      // clearChatMemory();
       stopListening();
-    } else {
-      setClicked(true);
-      setCountTime({ seconds: 0, minutes: 0, hours: 0 });
-      setIsRunning((prev) => !prev);
-      setBgColor("bg-red-600");
-      startListening();
+      try {
+        const res = await fetch("http://localhost:4000/api/session/end", {
+          method: "POST",
+        });
+        const feedback = await res.json();
+        if (res.ok) setSessionFeedback(feedback);
+      } catch (error) {
+        console.error("Could not load session feedback:", error);
+      }
+      return;
     }
+
+    setClicked(true);
+    setCountTime({ seconds: 0, minutes: 0, hours: 0 });
+    setIsRunning(true);
+    setBgColor("bg-red-600");
+    void startListening();
   };
 
   return (
@@ -249,38 +310,67 @@ function Layout() {
                         src="/images/man-smiling-with-hands-hips.jpg"
                         alt=""
                     /> */}
-          {!clicked ? (
+          <div className="absolute inset-0 overflow-hidden rounded-2xl">
             <img
-              className="h-full  object-cover rounded-2xl z-0"
-              // src="/images/WhatsApp Image 2025-10-28 at 15.24.30_d2111b9f.jpg"
+              className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ease-in-out ${clicked ? "opacity-0" : "opacity-100"}`}
               src={homeImage}
               alt=""
             />
-          ) : isLipsync ? (
-            // 👇 Ye video tab chalega jab lipsync true ho
             <video
-              className="h-full  object-cover rounded-2xl z-0"
-              src="/images/WhatsApp Video 2025-10-28 at 15.17.04_defc2fa9.mp4"
-              // src="/images/girl2lypsync.mp4"
-              // D:\Project\SunoBuddy\Frontend\react-talk\public\images\girl2lypsync.mp4
-              autoPlay
-              loop
-              muted
-              playsInline
-            />
-          ) : (
-            // 👇 Ye video tab chalega jab lipsync false ho
-            <video
-              className="h-full  object-cover rounded-2xl z-0"
+              aria-hidden="true"
+              className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ease-in-out ${clicked && !isLipsync ? "opacity-100" : "opacity-0"}`}
               src="/images/WhatsApp Video 2025-10-28 at 15.07.52_61ee3e89.mp4"
-              // src="/images/girlImage2Lypsinc.mp4"
-              // D:\Project\SunoBuddy\Frontend\react-talk\public\images\
-              // D:\Project\SunoBuddy\Frontend\react-talk\public\images\girlImage2Reverse.mp4
               autoPlay
               loop
               muted
               playsInline
+              preload="auto"
             />
+            <video
+              aria-hidden="true"
+              className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ease-in-out ${clicked && isLipsync ? "opacity-100" : "opacity-0"}`}
+              src="/images/WhatsApp Video 2025-10-28 at 15.17.04_defc2fa9.mp4"
+              autoPlay
+              loop
+              muted
+              playsInline
+              preload="auto"
+            />
+          </div>
+          {sessionFeedback && !clicked && (
+            <section className="absolute inset-x-3 top-3 bottom-20 z-30 overflow-y-auto rounded-xl bg-white/95 p-4 text-slate-900 shadow-2xl sm:inset-x-6 sm:top-6 sm:p-6">
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <h2 className="text-xl font-bold">Session feedback</h2>
+                <button
+                  type="button"
+                  className="rounded-md px-3 py-1 text-sm font-semibold text-slate-600 hover:bg-slate-100"
+                  onClick={() => setSessionFeedback(null)}
+                >
+                  Close
+                </button>
+              </div>
+              <p className="mb-4 text-sm">{sessionFeedback.summary}</p>
+              <div className="mb-4 grid grid-cols-3 gap-2 text-center">
+                {Object.entries(sessionFeedback.scores || {}).map(
+                  ([name, score]) => (
+                    <div key={name} className="rounded-lg bg-slate-100 p-2">
+                      <div className="text-lg font-bold">{score}/5</div>
+                      <div className="text-xs capitalize">{name}</div>
+                    </div>
+                  ),
+                )}
+              </div>
+              {["strengths", "mistakes", "suggestions"].map((section) => (
+                <div key={section} className="mb-3">
+                  <h3 className="font-semibold capitalize">{section}</h3>
+                  <ul className="list-disc pl-5 text-sm">
+                    {(sessionFeedback[section] || []).map((item, index) => (
+                      <li key={`${section}-${index}`}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </section>
           )}
           {/* clicked call button */}
           {clicked && (
@@ -358,7 +448,7 @@ function Layout() {
               </svg>
             </div>
             <h1 className="pointer-events-none text-center text-base font-extrabold tracking-wide text-white drop-shadow-md sm:text-lg">
-              Angena
+              {homeName}
             </h1>
           </div>
         </div>
@@ -367,50 +457,49 @@ function Layout() {
           <div className="flex flex-row drawer-content mr-17 gap-2">
             <div className="shadow-lg right-17">
               <select
-                defaultValue="Gender"
+                value={genderValue === 0 ? "Men" : "Women"}
                 className="select select-accent w-26"
                 onChange={handleSelect}
               >
-                <option disabled>Talk to</option>
                 <option>Men</option>
                 <option>Women</option>
               </select>
             </div>
             {/* For checking output */}
           </div>
- 
+
           <div
-            onClick={() => handleImage(images[genderValue][0])}
-            className="card  right-3 bg-base-100   w-40 shadow-lg hover:shadow-2xl"
+            onClick={() => handleImage(images[genderValue][0], names[genderValue][0])}
+            className={`card right-3 w-40 border-2 bg-base-100 shadow-lg transition-colors hover:shadow-2xl ${homeName === names[genderValue][0] ? "border-green-500" : "border-transparent"}`}
           >
             <figure>
               <img className="h-35" src={images[genderValue][0]} alt="Shoes" />
             </figure>
             <div className="flex justify-center">
-              <h2 className="card-title  ">Ahmed</h2>
+              <h2 className="card-title">{names[genderValue][0]}</h2>
             </div>
           </div>
           <div
-            onClick={() => handleImage(images[genderValue][1])}
-            className="card  right-3 bg-base-100   w-40 shadow-lg hover:shadow-2xl"
+            onClick={() => handleImage(images[genderValue][1], names[genderValue][1])}
+            className={`card right-3 w-40 border-2 bg-base-100 shadow-lg transition-colors hover:shadow-2xl ${homeName === names[genderValue][1] ? "border-green-500" : "border-transparent"}`}
           >
             <figure>
               <img className="h-35" src={images[genderValue][1]} alt="Shoes" />
             </figure>
             <div className="flex justify-center">
-              <h2 className="card-title  ">src</h2>
+              <h2 className="card-title">{names[genderValue][1]}</h2>
             </div>
           </div>
           <div
-            onClick={() => handleImage(images[genderValue][2])}
-            className="card  right-3 bg-base-100  w-40 shadow-lg hover:shadow-2xl"
+            onClick={() => handleImage(images[genderValue][2], names[genderValue][2])}
+            className={`card right-3 w-40 border-2 bg-base-100 shadow-lg transition-colors hover:shadow-2xl ${homeName === names[genderValue][2] ? "border-green-500" : "border-transparent"}`}
           >
             <figure>
               <img className="h-35" src={images[genderValue][2]} alt="Shoes" />
             </figure>
 
             <div className="flex justify-center">
-              <h2 className="card-title">Ahmad</h2>
+              <h2 className="card-title">{names[genderValue][2]}</h2>
             </div>
           </div>
         </div>

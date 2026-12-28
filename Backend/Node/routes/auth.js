@@ -1,14 +1,12 @@
 import express from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import dotenv from "dotenv";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
 import mongoose from "mongoose";
 import User from "../models/User.js";
 
-dotenv.config();
 const router = express.Router();
 
 // =======================

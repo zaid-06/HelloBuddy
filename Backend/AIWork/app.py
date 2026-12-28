@@ -432,14 +432,17 @@ import os
 import uuid
 import logging
 import requests
+import json
+import re
+import threading
 from dotenv import load_dotenv
-from google import genai
 from mutagen.mp3 import MP3
 
 
 
-import time
-from google.genai.errors import ClientError
+from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain.memory import ConversationBufferMemory
+from langchain_core.messages import SystemMessage, HumanMessage
 # -------------------------------------------------
 # Setup
 # -------------------------------------------------
@@ -452,84 +455,161 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 GEMINI_KEY = os.getenv("GEMINI_API_KEY")
-ELEVEN_KEY = os.getenv("ELEVEN_KEY")
-ELEVEN_VOICE_ID = os.getenv("ELEVEN_VOICE_ID")
+ELEVEN_KEY = os.getenv("ELEVENLABS_API_KEY") or os.getenv("ELEVEN_KEY")
+ELEVEN_VOICE_ID_NORMAL = os.getenv("ELEVEN_VOICE_ID_NORMAL") or os.getenv("ELEVEN_VOICE_ID")
+ELEVEN_VOICE_ID_ANGRY = os.getenv("ELEVEN_VOICE_ID_ANGRY", "HBuKAGph9tp1kapWtJwY")
 
 AUDIO_FOLDER = "static/audio"
 os.makedirs(AUDIO_FOLDER, exist_ok=True)
 
-client = genai.Client(api_key=GEMINI_KEY) if GEMINI_KEY else None
-if not GEMINI_KEY:
-    logger.warning(
-        "GEMINI_API_KEY not set — chat routes will return a placeholder until you add Backend/AIWork/.env"
+llm = (
+    ChatGoogleGenerativeAI(
+        model="gemini-2.5-flash",
+        google_api_key=GEMINI_KEY,
+        temperature=0.7,
     )
-
+    if GEMINI_KEY
+    else None
+)
+memory = ConversationBufferMemory(
+    memory_key="history", input_key="input", output_key="output"
+)
+memory_lock = threading.RLock()
+session_active = False
 # -------------------------------------------------
-# Gemini helper (STRICT FORMAT)
-# -------------------------------------------------
-
-LAST_CALL_TIME = 0
-COOLDOWN = 2  # seconds
-
-def ask_gemini(user_text: str) -> str:
-    global LAST_CALL_TIME
-
-    if not client:
-        return "true,Add GEMINI_API_KEY to Backend/AIWork/.env to enable the AI tutor."
-
-    now = time.time()
-    if now - LAST_CALL_TIME < COOLDOWN:
-        return "true,Please wait a few seconds before asking again."
-
-    LAST_CALL_TIME = now
-
-    prompt = f"""
-You are an intelligent Grammar Assistant and English Conversation Tutor. 
-You must:
-1. Check if the user's sentence is grammatically correct.
-2. If incorrect — correct it and then respond naturally to the user’s intent.
-3. Always respond in a single line format, separated by commas.
-4. Always remember the full chat context.
-
-Response format (strictly follow this):
-false,<corrected sentence>,<your conversational reply>
-true,<your conversational reply>
-
-Examples:
-User: (what are your name)
-AI: false,What is your name,My name is HelloBuddy.
-
-User: (what is your name)
-AI: true,My name is HelloBuddy.
-
-User: (where you live)
-AI: false,Where do you live?,I live in the cloud.
-
-User: (Where do you live?)
-AI: true,I live in the cloud.
-
-User: ({user_text})
-AI:
-"""
-
-    try:
-        response = client.models.generate_content(
-            model="gemini-2.5-flash",
-            contents=prompt
+# Margaret roleplay with LangChain-backed conversation memory.
+def parse_model_json(raw):
+    content = getattr(raw, "content", raw)
+    if isinstance(content, list):
+        content = "".join(
+            item.get("text", "") if isinstance(item, dict) else str(item)
+            for item in content
         )
-        return response.text.strip()
+    content = str(content).strip()
+    content = re.sub(r"^```(?:json)?\s*|\s*```$", "", content, flags=re.IGNORECASE)
+    start = content.find("{")
+    end = content.rfind("}")
+    if start < 0 or end < start:
+        raise ValueError("Model did not return a JSON object")
+    return json.loads(content[start : end + 1])
 
-    except ClientError as e:
-        if "RESOURCE_EXHAUSTED" in str(e):
-            return "true,I'm temporarily busy. Please try again after some time."
-        raise e
+
+def parse_model_bool(value):
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        return value.strip().lower() in {"true", "yes", "1"}
+    return bool(value)
 
 
-# -------------------------------------------------
+def run_margaret_turn(student_text: str):
+    if not llm:
+        return {
+            "isAngry": False,
+            "response": "I can't talk right now. Please ask your trainer to check the AI setup.",
+            "studentDistressed": False,
+            "stopRoleplay": False,
+        }
+
+    with memory_lock:
+        history = memory.load_memory_variables({}).get("history", "")
+        system_prompt = """You are Margaret, a fictional 82-year-old woman with mild memory loss in a care communication training roleplay.
+Stay in character and speak naturally in short, voice-friendly sentences. Remember the conversation history, including the student's name and details, and do not pretend to remember details that were never shared.
+The main scenario is that you are reluctant to take a shower. You may discuss other relevant everyday topics, but keep the care situation available to return to naturally. You have preferences and can say no. Never agree to being forced, threatened, undressed, or showered without your consent. Protect your privacy and dignity.
+Adapt your tone: if the student is rude, forceful, or coercive, become upset and defensive and set a boundary; set isAngry true for that response. If the student is rushed, show discomfort and ask them to slow down, but keep isAngry false unless they are also rude or forceful. If the student is polite, be friendly. If the student is patient and empathetic, gradually build trust and become more comfortable without suddenly changing your mind about a shower.
+Detect genuine student distress separately from the roleplay. Set studentDistressed and stopRoleplay true only when the student appears personally distressed, overwhelmed, frightened, or asks to stop the exercise. Do not trigger for fictional dialogue or an example of a rude caregiver. If stopping, immediately leave character and tell the student: "Let's pause the roleplay. Please speak with your trainer now." Set isAngry false.
+Return only one valid JSON object with exactly these fields: isAngry (boolean), response (string), studentDistressed (boolean), stopRoleplay (boolean). Do not wrap it in markdown."""
+        user_prompt = (
+            f"Conversation so far:\n{history or '(This is the start of the conversation.)'}\n\n"
+            f"Student's latest message:\n{student_text}"
+        )
+
+        try:
+            result = parse_model_json(
+                llm.invoke(
+                    [
+                        SystemMessage(content=system_prompt),
+                        HumanMessage(content=user_prompt),
+                    ]
+                )
+            )
+            response = str(result.get("response", "")).strip()
+            if not response:
+                raise ValueError("Model returned an empty response")
+            student_distressed = parse_model_bool(result.get("studentDistressed", False))
+            stop_roleplay = parse_model_bool(result.get("stopRoleplay", False))
+            is_angry = parse_model_bool(result.get("isAngry", False))
+            if student_distressed or stop_roleplay:
+                response = "Let's pause the roleplay. Please speak with your trainer now."
+                student_distressed = True
+                stop_roleplay = True
+                is_angry = False
+        except Exception:
+            logger.exception("Margaret response generation failed")
+            response = "I'm having a little trouble following. Could you say that again, please?"
+            student_distressed = False
+            stop_roleplay = False
+            is_angry = False
+
+        memory.save_context(
+            {"input": student_text},
+            {"output": response},
+        )
+
+    return {
+        "isAngry": is_angry,
+        "response": response,
+        "studentDistressed": student_distressed,
+        "stopRoleplay": stop_roleplay,
+    }
+
+
+def generate_session_feedback():
+    with memory_lock:
+        history = memory.load_memory_variables({}).get("history", "")
+
+    if not llm:
+        return {
+            "summary": "Feedback is unavailable because the AI model is not configured.",
+            "scores": {"communication": 0, "consent": 0, "dignity": 0},
+            "strengths": [],
+            "mistakes": [],
+            "suggestions": ["Ask your trainer to review this session."],
+        }
+
+    prompt = """You are evaluating a student's care communication roleplay with Margaret, an older adult who is reluctant to shower. Score only evidence in this transcript. Give integer scores from 0 to 5 for communication, consent, and dignity. A 0 means there was too little evidence to assess. Reward patience, empathy, listening, clear choices, respecting refusal, privacy, and dignity. Penalize pressure, rushing, threats, ignoring refusal, or treating Margaret like a task. Return only valid JSON with exactly these keys: summary (string), scores (object with communication, consent, dignity integers), strengths (array of short strings), mistakes (array of short strings), suggestions (array of short strings). Keep feedback specific, constructive, and concise."""
+    try:
+        result = parse_model_json(
+            llm.invoke(
+                [
+                    SystemMessage(content=prompt),
+                    HumanMessage(content=f"Session transcript:\n{history or '(No conversation occurred.)'}"),
+                ]
+            )
+        )
+        scores = result.get("scores", {})
+        result["scores"] = {
+            key: max(0, min(5, int(scores.get(key, 0))))
+            for key in ("communication", "consent", "dignity")
+        }
+        for key in ("strengths", "mistakes", "suggestions"):
+            if not isinstance(result.get(key), list):
+                result[key] = []
+        result["summary"] = str(result.get("summary", "Session complete."))
+        return result
+    except Exception:
+        logger.exception("Session feedback generation failed")
+        return {
+            "summary": "The session ended, but feedback could not be generated.",
+            "scores": {"communication": 0, "consent": 0, "dignity": 0},
+            "strengths": [],
+            "mistakes": [],
+            "suggestions": ["Please ask your trainer to review the conversation."],
+        }
 # ElevenLabs TTS
 # -------------------------------------------------
-def generate_tts(text: str):
-    if not ELEVEN_KEY or not ELEVEN_VOICE_ID:
+def generate_tts(text: str, voice_id: str):
+    if not ELEVEN_KEY or not voice_id:
         logger.error("❌ ELEVEN_KEY or ELEVEN_VOICE_ID missing")
         return None, None
 
@@ -537,7 +617,7 @@ def generate_tts(text: str):
         filename = f"{uuid.uuid4()}.mp3"
         filepath = os.path.join(AUDIO_FOLDER, filename)
 
-        url = f"https://api.elevenlabs.io/v1/text-to-speech/{ELEVEN_VOICE_ID}"
+        url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}"
         headers = {
             "xi-api-key": ELEVEN_KEY,
             "Content-Type": "application/json",
@@ -553,7 +633,13 @@ def generate_tts(text: str):
         }
 
         res = requests.post(url, headers=headers, json=payload, timeout=60)
-        res.raise_for_status()
+        if not res.ok:
+            try:
+                error_detail = res.json()
+            except ValueError:
+                error_detail = res.text[:1000]
+            logger.error("ElevenLabs TTS request failed (%s): %s", res.status_code, error_detail)
+            return None, None
 
         with open(filepath, "wb") as f:
             f.write(res.content)
@@ -568,75 +654,74 @@ def generate_tts(text: str):
         return None, None
 
 # -------------------------------------------------
-# Conversation (TEXT ONLY)
 # -------------------------------------------------
+# Margaret session and conversation API
+# -------------------------------------------------
+@app.route("/api/session/start", methods=["POST", "OPTIONS"])
+def start_session():
+    global session_active
+    if request.method == "OPTIONS":
+        return "", 200
+    with memory_lock:
+        memory.clear()
+        session_active = True
+    return jsonify({"status": "started"})
+
+
+@app.route("/api/session/end", methods=["POST", "OPTIONS"])
+def end_session():
+    global session_active
+    if request.method == "OPTIONS":
+        return "", 200
+    feedback = generate_session_feedback()
+    with memory_lock:
+        memory.clear()
+        session_active = False
+    return jsonify(feedback)
+
+
+def response_for_turn(student_text):
+    turn = run_margaret_turn(student_text)
+    voice_id = ELEVEN_VOICE_ID_ANGRY if turn["isAngry"] else ELEVEN_VOICE_ID_NORMAL
+    audio_file, duration = generate_tts(turn["response"], voice_id)
+    return {
+        "reply": turn["response"],
+        "isAngry": turn["isAngry"],
+        "studentDistressed": turn["studentDistressed"],
+        "stopRoleplay": turn["stopRoleplay"],
+        "audio_url": f"/audio/{audio_file}" if audio_file else None,
+        "duration_seconds": duration,
+    }
+
+
 @app.route("/conversation", methods=["POST", "OPTIONS"])
 def conversation_chat():
     if request.method == "OPTIONS":
         return "", 200
-
     try:
-        data = request.get_json()
-        text = data.get("text", "").strip()
-
+        data = request.get_json(silent=True) or {}
+        text = str(data.get("text", "")).strip()
         if not text:
             return jsonify({"error": "Empty text"}), 400
-
-        reply_text = ask_gemini(text)
-        print("Gemini:", reply_text)
-
-        parts = [p.strip() for p in reply_text.split(",")]
-        if parts[0]== "true":
-            response = {"valid": parts[0],"reply": ",".join(parts[1:]).strip()}
-        elif len(parts) > 3:
-             response = {"valid": parts[0], "corrected": parts[1],"reply": ",".join(parts[2:]).strip()}
-        elif len(parts) == 3:
-            response = {"valid": parts[0], "corrected": parts[1], "reply": parts[2]}
-        elif len(parts) == 2:
-            response = {"valid": parts[0], "reply": parts[1]}
-        else:
-            response = {"reply_raw": reply_text}
-        # return jsonify(response), 200
-
-        return jsonify(response), 200
-
+        return jsonify(response_for_turn(text))
     except Exception as e:
-        logger.error(e)
+        logger.exception("Conversation request failed")
         return jsonify({"error": str(e)}), 500
 
-# -------------------------------------------------
-# Chat + Audio
-# -------------------------------------------------
+
 @app.route("/api/message", methods=["POST", "OPTIONS"])
 def chat():
     if request.method == "OPTIONS":
         return "", 200
-
     try:
-        data = request.get_json()
-        transcript = data.get("transcript", "").strip()
-
+        data = request.get_json(silent=True) or {}
+        transcript = str(data.get("transcript", "")).strip()
         if not transcript:
             return jsonify({"error": "No transcript provided"}), 400
-
-        reply_text = ask_gemini(transcript)
-
-        parts = [p.strip() for p in reply_text.split(",")]
-        spoken_text = parts[-1]   # reply part only
-
-        audio_file, duration = generate_tts(spoken_text)
-
-        return jsonify({
-            "reply": reply_text,
-            "audio_url": f"/audio/{audio_file}" if audio_file else None,
-            "duration_seconds": duration
-        })
-
+        return jsonify(response_for_turn(transcript))
     except Exception as e:
-        logger.error(e)
+        logger.exception("Voice conversation request failed")
         return jsonify({"error": str(e)}), 500
-
-# -------------------------------------------------
 # Serve Audio
 # -------------------------------------------------
 @app.route("/audio/<filename>")
